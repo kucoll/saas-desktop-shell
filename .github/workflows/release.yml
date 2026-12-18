@@ -1,0 +1,50 @@
+name: Build and Release Windows Client
+
+on:
+  push:
+    tags:
+      - 'v*' # 只要推送以 v 开头的标签（如 v1.0.2），就自动触发云端编译与发版
+
+permissions:
+  contents: write # 授予自动创建 Release 和上传附件、更新 version.json 的权限
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: 1. 检出仓库代码
+        uses: actions/checkout@v4
+
+      - name: 2. 安装 .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 3. 确保云端环境存在 Inno Setup 6
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y
+          }
+
+      - name: 4. 执行全量发版构建流水线 (build.ps1)
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: 5. 同步更新仓库根目录的 version.json 供客户端检测
+        shell: pwsh
+        run: |
+          $tagVer = "${{ github.ref_name }}".TrimStart('v')
+          Copy-Item "release_artifacts\v$tagVer\version.json" ".\version.json" -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add version.json
+          git commit -m "chore: update version.json to ${{ github.ref_name }}" || exit 0
+          git push origin HEAD:main
+
+      - name: 6. 发布 GitHub Release 并上传所有产物
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release_artifacts/**/*

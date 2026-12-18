@@ -1,0 +1,4 @@
+LIBRARY vendor_device
+EXPORTS
+    Vendor_ReadIdCard
+    Vendor_ReadIcCard

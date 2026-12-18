@@ -1,0 +1,7 @@
+bin/
+obj/
+build_temp/
+release_artifacts/
+installer_output/
+.vs/
+*.user

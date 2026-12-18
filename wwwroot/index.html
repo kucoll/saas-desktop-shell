@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖥️</text></svg>"
+    /> -->
+    <link rel="icon" type="image/svg+xml" href="./app.svg" />
+    <title>SaaS 桌面客户端</title>
+    <style>
+      body {
+        font-family: "Microsoft YaHei", sans-serif;
+        background: #f4f6f9;
+        margin: 0;
+        padding: 20px;
+        color: #333;
+      }
+      .container {
+        max-width: 900px;
+        margin: 0 auto;
+      }
+      .header {
+        background: #1e293b;
+        color: #fff;
+        padding: 16px 24px;
+        border-radius: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .badge {
+        background: #10b981;
+        padding: 4px 10px;
+        border-radius: 12px;
+        font-size: 13px;
+      }
+      .card {
+        background: #fff;
+        border-radius: 8px;
+        padding: 20px;
+        margin-top: 16px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      }
+      h3 {
+        margin-top: 0;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 10px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+      }
+      input,
+      select {
+        padding: 8px 12px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        font-size: 14px;
+      }
+      button {
+        background: #2563eb;
+        color: #fff;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      button:hover {
+        background: #1d4ed8;
+      }
+      button.secondary {
+        background: #64748b;
+      }
+      #logBox {
+        background: #0f172a;
+        color: #38bdf8;
+        padding: 14px;
+        border-radius: 6px;
+        height: 180px;
+        overflow-y: auto;
+        font-family: Consolas, monospace;
+        font-size: 13px;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div>
+          <h2 style="margin: 0">SaaS 混合桌面端 · 本地硬件桥接 Demo</h2>
+          <small style="color: #94a3b8"
+            >当前运行于本地 Demo 模式，后续可直接切换至远程 SaaS 地址</small
+          >
+        </div>
+        <span class="badge" id="shellStatus">正在检测桌面外壳...</span>
+      </div>
+
+      <!-- 1. 原生 DLL 调用测试 -->
+      <div class="card">
+        <h3>1. 原生 DLL 动态库调用测试（user32.dll + kernel32.dll）</h3>
+        <div class="row">
+          <input
+            type="text"
+            id="dllMsg"
+            value="你好！这是从网页 JS 触发的系统原生 DLL 调用！"
+            style="width: 360px"
+          />
+          <button onclick="callNativeDll()">触发蜂鸣器并弹出系统对话框</button>
+        </div>
+      </div>
+
+      <!-- 2. 本地文件读写 -->
+      <div class="card">
+        <h3>2. 本地配置/数据文件读写（AppData 隔离目录）</h3>
+        <div class="row">
+          <input
+            type="text"
+            id="fileName"
+            value="device_config.json"
+            placeholder="文件名"
+          />
+          <input
+            type="text"
+            id="fileContent"
+            value='{"baudRate":9600,"autoConnect":true}'
+            style="width: 280px"
+          />
+          <button onclick="saveFile()">写入本地文件</button>
+          <button class="secondary" onclick="readFile()">读取文件内容</button>
+        </div>
+      </div>
+
+      <!-- 3. 标准串口通信 -->
+      <div class="card">
+        <h3>3. 标准串口（COM）扫描与数据收发</h3>
+        <div class="row">
+          <button class="secondary" onclick="scanPorts()">扫描本机串口</button>
+          <select id="portSelect">
+            <option value="">请先扫描串口</option>
+          </select>
+          <select id="baudSelect">
+            <option value="9600">9600</option>
+            <option value="115200">115200</option>
+          </select>
+          <button onclick="openPort()">打开串口</button>
+        </div>
+      </div>
+
+      <!-- 4. 多摄像头切换与本地保存 JPG -->
+      <div class="card">
+        <h3>4. 多摄像头切换与本地 JPG 拍照保存</h3>
+        <div class="row">
+          <select id="cameraSelect" onchange="switchCamera()"><option value="">点击打开后自动枚举摄像头</option></select>
+          <button onclick="openCamera()">打开摄像头</button>
+          <button onclick="captureAndSave()">拍照并保存本地 JPG</button>
+          <button class="secondary" onclick="closeCamera()">关闭</button>
+        </div>
+        <div class="row">
+          <video id="videoEl" autoplay playsinline style="width:320px;height:240px;background:#000;border-radius:6px;"></video>
+          <img id="imgPreview" style="width:320px;height:240px;object-fit:cover;border:1px dashed #ccc;border-radius:6px;" />
+        </div>
+        <canvas id="canvasEl" style="display:none;"></canvas>
+      </div>
+
+      <!-- 5. ID / IC 读卡器 DLL 演示 -->
+      <div class="card">
+        <h3>5. 硬件读卡器演示（调用 vendor_device.dll）</h3>
+        <div class="row">
+          <button onclick="readCard('ID')">读取 ID 卡号</button>
+          <button onclick="readCard('IC')">读取 IC 卡数据</button>
+        </div>
+      </div>
+
+      <!-- 6. USB HID 免驱设备演示 -->
+      <div class="card">
+        <h3>6. USB HID 免驱设备枚举与十六进制收发</h3>
+        <div class="row">
+          <button class="secondary" onclick="scanHid()">扫描 HID 设备</button>
+          <select id="hidSelect" style="max-width: 340px;"><option value="">请先扫描 HID 设备</option></select>
+          <button onclick="openHid()">打开设备</button>
+        </div>
+        <div class="row">
+          <input type="text" id="hidHexInput" value="00 01 02 03" placeholder="十六进制报文，如 00 01 02" style="width: 260px;" />
+          <button onclick="sendHid()">发送 Hex 报文</button>
+        </div>
+      </div>
+
+      <!-- 7. 客户端静默自动更新演示 -->
+      <div class="card">
+        <h3>7. 客户端外壳静默自动更新</h3>
+        <div class="row">
+          <input type="text" id="updateUrl" value="https://github.com/kucoll/saas-shell-updates/releases/download/v1.0.1/SaaSDesktopShell_Setup_v1.0.1.exe" style="width: 380px;" />
+          <button onclick="startUpdate()">下载并静默更新</button>
+          <span id="updateProgressText" style="font-weight: bold; color: #2563eb;"></span>
+        </div>
+      </div>
+
+      <!-- 运行日志 -->
+      <div class="card">
+        <h3>实时运行日志与硬件事件推送</h3>
+        <div id="logBox">等待操作...</div>
+      </div>
+    </div>
+
+    <!-- 更新提示模态框 -->
+    <div id="updateModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9999; align-items:center; justify-content:center;">
+      <div style="background:#fff; width:440px; border-radius:10px; padding:24px; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+        <h3 id="updTitle" style="margin-top:0; color:#1e293b;">发现新版本</h3>
+        <p id="updForceTip" style="display:none; color:#dc2626; font-weight:bold; font-size:13px; background:#fef2f2; padding:8px; border-radius:4px;">
+          ⚠️ 当前客户端版本过低，必须升级后才能继续使用！
+        </p>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:6px; margin:12px 0;">
+          <div style="font-size:12px; color:#64748b; margin-bottom:6px;">更新内容：</div>
+          <pre id="updNotes" style="margin:0; font-family:inherit; white-space:pre-wrap; font-size:13px; line-height:1.5;"></pre>
+        </div>
+        <!-- 下载进度条 -->
+        <div id="updProgressWrap" style="display:none; margin:12px 0;">
+          <div style="background:#e2e8f0; height:8px; border-radius:4px; overflow:hidden;">
+            <div id="updProgressBar" style="background:#2563eb; width:0%; height:100%; transition:width 0.2s;"></div>
+          </div>
+          <div id="updProgressLabel" style="font-size:12px; color:#2563eb; margin-top:4px; text-align:right;">准备下载...</div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+          <button id="btnCancelUpdate" class="secondary" onclick="closeUpdateModal()">暂不升级</button>
+          <button id="btnConfirmUpdate" onclick="confirmAndInstallUpdate()">立即升级</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      function log(msg) {
+        const box = document.getElementById("logBox");
+        const time = new Date().toLocaleTimeString();
+        box.textContent += `\n[${time}] ${msg}`;
+        box.scrollTop = box.scrollHeight;
+      }
+      // const bridge = window.chrome?.webview?.hostObjects?.bridge;
+
+      // 1. 封装统一的获取入口（推荐放在全局工具类 bridge.js 中）
+      // 统一获取桌面外壳桥接对象（同时兼容 aardio 和 C# WebView2）
+      function getBridge() {
+        // 1. 优先检测 aardio 外壳
+        if (window.aardio) {
+          return window.aardio;
+        }
+        // 2. 兼容 C# WebView2 外壳
+        if (window.chrome?.webview?.hostObjects?.bridge) {
+          return window.chrome.webview.hostObjects.bridge;
+        }
+        console.warn("当前不在桌面外壳环境，无法调用本地硬件能力");
+        return null;
+      }
+
+      // 页面加载后检测桌面外壳版本
+      window.addEventListener("DOMContentLoaded", async () => {
+        const statusEl = document.getElementById("shellStatus");
+        const bridge = getBridge();
+        if (bridge) {
+          try {
+            const ver = await bridge.GetShellVersion();
+            statusEl.textContent = `已连接桌面外壳 v${ver}`;
+            log(`成功挂载原生桥接，当前外壳版本: v${ver}`);
+          } catch (err) {
+            log(`获取外壳版本异常: ${err.message}`);
+          }
+        } else {
+          statusEl.textContent = "普通浏览器环境（无硬件权限）";
+          statusEl.style.background = "#ef4444";
+          log("警告：未检测到桌面桥接对象，请在桌面端运行！");
+        }
+      });
+
+      // 1. 测试调用原生 DLL
+      async function callNativeDll() {
+         const bridge = getBridge();
+        if (!bridge) return alert("请在桌面客户端中运行此功能");
+        const msg = document.getElementById("dllMsg").value;
+        log("正在调用原生 DLL (Beep + MessageBoxW)...");
+        const res = await bridge.TestNativeDll(msg);
+        log(res);
+      }
+
+      // 2. 读写本地文件
+      async function saveFile() {
+        log("正在调用本地文件写入...");
+        const bridge = getBridge();
+        if (!bridge) return alert("请在桌面客户端中运行此功能");
+        const name = document.getElementById("fileName").value;
+        const content = document.getElementById("fileContent").value;
+        const ok = await bridge.WriteLocalFile(name, content);
+        log(`写入文件 [${name}] 结果: ${ok}`);
+      }
+
+      async function readFile() {
+        log("正在调用本地文件读取...");
+        const bridge = getBridge();
+        if (!bridge) return alert("请在桌面客户端中运行此功能");
+        const name = document.getElementById("fileName").value;
+        const content = await bridge.ReadLocalFile(name);
+        log(`读取文件 [${name}] 内容:\n${content || "(空文件或不存在)"}`);
+      }
+
+      // 3. 扫描并打开串口
+      async function scanPorts() {
+        log("正在扫描串口列表...");
+        const bridge = getBridge();
+        if (!bridge) return alert("请在桌面客户端中运行此功能");
+        const ports = JSON.parse(await bridge.GetSerialPorts());
+        const select = document.getElementById("portSelect");
+        select.innerHTML = ports.length
+          ? ports.map((p) => `<option value="${p}">${p}</option>`).join("")
+          : '<option value="">未检测到可用串口</option>';
+        log(`扫描到串口列表: ${JSON.stringify(ports)}`);
+      }
+
+      async function openPort() {
+        const bridge = getBridge();
+        if (!bridge) return alert("请在桌面客户端中运行此功能");
+        const port = document.getElementById("portSelect").value;
+        const baud = parseInt(document.getElementById("baudSelect").value, 10);
+        if (!port) return alert("请先选择一个串口");
+        log(`正在打开串口 ${port} (${baud})...`);
+        const ok = await bridge.OpenSerialPort(port, baud);
+        log(`打开串口 ${port} (${baud}) 结果: ${ok}`);
+      }
+
+      // 监听 C# 后台主动推送的串口数据
+      window.addEventListener("serial-data", (e) => {
+        log(`<<< 收到串口数据推送: ${e.detail}`);
+      });
+    </script>
+    <script>
+      let currentStream = null;
+
+      async function openCamera(deviceId = null) {
+        closeCamera();
+        const constraints = deviceId
+          ? { video: { deviceId: { exact: deviceId }, width: 1280, height: 720 } }
+          : { video: true };
+
+        currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+        document.getElementById('videoEl').srcObject = currentStream;
+
+        // 首次授权后枚举本机所有摄像头填充下拉框
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter(d => d.kind === 'videoinput');
+        const sel = document.getElementById('cameraSelect');
+        const activeId = currentStream.getVideoTracks()[0]?.getSettings()?.deviceId;
+        sel.innerHTML = cams.map((c, idx) =>
+          `<option value="${c.deviceId}" ${c.deviceId === activeId ? 'selected' : ''}>${c.label || '摄像头 ' + (idx + 1)}</option>`
+        ).join('');
+        log(`摄像头已开启，共检测到 ${cams.length} 个视频设备`);
+      }
+
+      function switchCamera() {
+        const deviceId = document.getElementById('cameraSelect').value;
+        if (deviceId) openCamera(deviceId);
+      }
+
+      function closeCamera() {
+        if (currentStream) {
+          currentStream.getTracks().forEach(t => t.stop());
+          currentStream = null;
+        }
+      }
+
+      async function captureAndSave() {
+        const video = document.getElementById('videoEl');
+        if (!currentStream || !video.videoWidth) return alert('请先打开摄像头');
+
+        const canvas = document.getElementById('canvasEl');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+
+        const base64 = canvas.toDataURL('image/jpeg', 0.92);
+        document.getElementById('imgPreview').src = base64;
+
+        const bridge = getBridge();
+        if (bridge) {
+          const savedPath = await bridge.SavePhotoToJpg(base64, '');
+          log(`照片已保存至本地: ${savedPath}`);
+        }
+      }
+
+      async function readCard(type) {
+        const bridge = getBridge();
+        if (!bridge) return;
+        const res = await bridge.ReadCardFromDll(type);
+        log(`读取 ${type} 卡结果: ${res}`);
+      }
+    </script>
+
+    <script>
+    // 扫描本机所有 USB HID 设备
+    async function scanHid() {
+      const bridge = getBridge();
+      if (!bridge) return;
+      const devices = JSON.parse(await bridge.GetHidDevices());
+      console.log("devices:", devices);
+      const sel = document.getElementById('hidSelect');
+      sel.innerHTML = devices.map(d =>
+        `<option value="${d.vendorId},${d.productId}">[${d.vid}:${d.pid}] ${d.productName}</option>`
+      ).join('');
+      log(`扫描到 ${devices.length} 个 USB HID 设备`);
+    }
+
+    // 打开选中的 HID 设备
+    async function openHid() {
+      const bridge = getBridge();
+      const val = document.getElementById('hidSelect').value;
+      if (!bridge || !val) return alert('请先选择一个 HID 设备');
+      const [vid, pid] = val.split(',').map(Number);
+      try {
+        const ok = await bridge.OpenHidDevice(vid, pid);
+        log(`打开 HID 设备 (VID:${vid}, PID:${pid}) 结果: ${ok}`);
+      } catch (e) {
+        log(`打开失败: ${e.message}`);
+      }
+    }
+
+    // 发送十六进制报文
+    async function sendHid() {
+      const bridge = getBridge();
+      if (!bridge) return;
+      const hex = document.getElementById('hidHexInput').value;
+      try {
+        await bridge.SendHidHexData(hex);
+        log(`>>> 已发送 HID 报文: ${hex}`);
+      } catch (e) {
+        log(`发送失败: ${e.message}`);
+      }
+    }
+
+    // 监听 HID 设备主动上报的数据帧
+    window.addEventListener('hid-data', (e) => {
+      log(`<<< 收到 HID 设备上报 (Hex): ${e.detail}`);
+    });
+
+    // 触发客户端外壳自动更新
+    async function startUpdate() {
+      const bridge = getBridge();
+      if (!bridge) return;
+      const url = document.getElementById('updateUrl').value;
+      log('开始下载客户端更新包...');
+      try {
+        const msg = await bridge.DownloadAndInstallUpdate(url);
+        log(msg);
+      } catch (e) {
+        log(`更新失败: ${e.message}`);
+      }
+    }
+
+    // 监听更新下载进度
+    window.addEventListener('update-progress', (e) => {
+      document.getElementById('updateProgressText').textContent = `下载进度: ${e.detail}%`;
+    });
+  </script>
+
+  <script>
+  // 替换为你的公网 version.json 地址
+  const VERSION_CHECK_URL = "https://raw.githubusercontent.com/kucoll/saas-shell-updates/refs/heads/main/version.json";
+  let pendingDownloadUrl = "";
+
+  // 语义化版本号比对函数：v1 < v2 返回 -1，相等返回 0，v1 > v2 返回 1
+  function compareVersion(v1, v2) {
+    const a = v1.split('.').map(Number);
+    const b = v2.split('.').map(Number);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const n1 = a[i] || 0, n2 = b[i] || 0;
+      if (n1 < n2) return -1;
+      if (n1 > n2) return 1;
+    }
+    return 0;
+  }
+
+  // 检查更新核心函数（isManual = true 代表用户手动点击检查）
+  async function checkClientUpdate(isManual = false) {
+    const bridge = getBridge();
+    if (!bridge) return;
+
+    try {
+      const currentVer = await bridge.GetShellVersion();
+      // 加上时间戳防止缓存
+      const resp = await fetch(`${VERSION_CHECK_URL}?t=${Date.now()}`);
+      const info = await resp.json();
+      console.log("当前版本:", currentVer, "远程版本信息:", info);
+      const needUpdate = compareVersion(currentVer, info.latestVersion) < 0;
+      const forceUpdate = compareVersion(currentVer, info.minRequiredVersion) < 0;
+
+      if (!needUpdate) {
+        if (isManual) alert(`当前已是最新版本 (v${currentVer})`);
+        return;
+      }
+
+      // 填充弹窗内容并显示
+      pendingDownloadUrl = info.downloadUrl;
+      document.getElementById('updTitle').textContent = `发现新版本 v${info.latestVersion} (当前 v${currentVer})`;
+      document.getElementById('updNotes').textContent = info.releaseNotes;
+
+      // 判断是否触发强制升级（隐藏“暂不升级”按钮，遮罩层不可关闭）
+      document.getElementById('updForceTip').style.display = forceUpdate ? 'block' : 'none';
+      document.getElementById('btnCancelUpdate').style.display = forceUpdate ? 'none' : 'inline-block';
+
+      document.getElementById('updateModal').style.display = 'flex';
+    } catch (err) {
+      if (isManual) alert("检查更新失败: " + err.message);
+      console.error("检查更新异常:", err);
+    }
+  }
+
+  function closeUpdateModal() {
+    document.getElementById('updateModal').style.display = 'none';
+  }
+
+  async function confirmAndInstallUpdate() {
+    const bridge = getBridge();
+    if (!bridge || !pendingDownloadUrl) return;
+
+    document.getElementById('btnConfirmUpdate').disabled = true;
+    document.getElementById('btnCancelUpdate').style.display = 'none';
+    document.getElementById('updProgressWrap').style.display = 'block';
+
+    try {
+      await bridge.DownloadAndInstallUpdate(pendingDownloadUrl);
+    } catch (err) {
+      alert("升级下载失败: " + err.message);
+      document.getElementById('btnConfirmUpdate').disabled = false;
+    }
+  }
+
+  // 监听 C# 推送的实时下载进度条
+  window.addEventListener('update-progress', (e) => {
+    const pct = e.detail;
+    document.getElementById('updProgressBar').style.width = `${pct}%`;
+    document.getElementById('updProgressLabel').textContent = pct < 100 ? `正在下载更新包: ${pct}%` : '下载完成，正在静默安装并重启...';
+  });
+
+  // 软件打开 1.5 秒后自动检测版本
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => checkClientUpdate(false), 1500);
+  });
+</script>
+  </body>
+</html>

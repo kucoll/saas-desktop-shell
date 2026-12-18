@@ -1,0 +1,61 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 可查看输出窗口的调试信息 -->
+    <!-- <OutputType>Exe</OutputType> -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+     <!-- 屏蔽 WebView2 附带 WPF 程序集引起的 WindowsBase 版本冲突警告 -->
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+
+    <!-- 唯一权威版本号源 -->
+    <Version>1.0.1</Version>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <FileVersion>$(Version).0</FileVersion>
+
+     <!-- 1. 绑定 EXE 文件图标 -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
+     <!-- 2. 软件属性页版本与版权信息（右键属性 -> 详细信息可见） -->
+    <AssemblyTitle>SaaS 桌面客户端</AssemblyTitle>
+    <Product>SaaS 桌面客户端V1.0</Product>
+    <Company>YourCompany</Company>
+
+  </PropertyGroup>
+
+  <!-- 正式发布（Release）时剔除所有 .pdb 和 .xml，并把原生 DLL 也打包进单文件 EXE -->
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <AllowedReferenceRelatedFileExtensions>.none</AllowedReferenceRelatedFileExtensions>
+    <!-- 以下参数为控制单文件发布和原生 DLL 打包的参数 -->
+    <!-- <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract> -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HidSharp" Version="2.6.4" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="System.IO.Ports" Version="11.0.1" />
+  </ItemGroup>
+
+  <!-- 自动将项目根目录下的厂商硬件 DLL 复制到输出目录 -->
+  <ItemGroup>
+    <Content Include="app.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+     <None Update="wwwroot\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+      <!-- 正式发布时自动将 dll 目录下的真实厂商 DLL 复制到输出目录 -->
+    <None Update="dll\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>
