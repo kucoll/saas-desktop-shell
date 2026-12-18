@@ -12,7 +12,7 @@ public partial class Form1 : Form
     // ================= 1. 终极形态切换开关 =================
     // false = 加载本地 wwwroot 目录（适合当前 Demo 或本地 Vue/React 打包产物）
     // true  = 加载云端远程 SaaS 地址（最终上线形态）
-    private const bool UseRemoteSaas = false;
+    private static readonly bool UseRemoteSaas = false;
     private const string RemoteSaasUrl = "https://yourdomain.com";
     private const string LocalVirtualHost = "app.local";
     // ========================================================

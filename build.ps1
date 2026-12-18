@@ -34,11 +34,12 @@ $zipPath = "$artifactDir\$zipName"
 Compress-Archive -Path "$portableDir\*" -DestinationPath $zipPath -Force
 
 # 4. 阶段二：构建全独立单文件版 + Inno Setup 安装包
+# 去掉 -p:IncludeAllContentForSelfExtract=true 这一行（保留 -p:IncludeNativeLibrariesForSelfExtract=true 即可）。
+# 新版 .NET 默认会将托管程序集直接内存加载到单文件 EXE 中，不需要再解压到临时磁盘，启动更快且消除警告。
 Write-Host "[2/4] 正在构建全独立单文件版 (免装环境)..." -ForegroundColor Yellow
 dotnet publish -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:IncludeAllContentForSelfExtract=true `
     -o $standaloneDir
 Get-ChildItem -Path $standaloneDir -Include *.pdb, *.xml -Recurse | Remove-Item -Force
 
@@ -53,6 +54,7 @@ if (-not $isccPath) { throw "未找到 ISCC.exe，请确认已安装 Inno Setup 
 
 $setupName = "SaaSDesktopShell_Setup_v${version}_win-x64.exe"
 & $isccPath "/DMyAppVersion=$version" "/DSourceDir=$standaloneDir" "/DOutDir=$artifactDir" ".\setup.iss"
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败，退出码: $LASTEXITCODE" }
 
 # 5. 阶段三：生成标准 SHA256 校验清单与云端 version.json
 Write-Host "[4/4] 正在生成 SHA256 校验文件与云端 version.json..." -ForegroundColor Yellow
