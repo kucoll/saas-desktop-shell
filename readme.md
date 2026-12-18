@@ -77,3 +77,15 @@ zig cc -shared -s -Wl,--out-implib,nul -o vendor_device.dll vendor_device.c
 
 
 ```
+
+## git
+
+```bash
+
+# 打上与 SaaSDesktopShell.csproj 中 <Version> 一致的标签触发云端构建
+git tag v1.0.0
+git push origin v1.0.0
+
+# 如果之前已经打过同名的 v1.0.0 标签，想重新触发只需先删掉旧标签：再重新执行打标签和推送即可
+git tag -d v1.0.0 && git push origin :refs/tags/v1.0.0
+```
