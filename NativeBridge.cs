@@ -140,7 +140,17 @@ public class NativeBridge
     {
         EnsureTrustedOrigin();
         Beep(850, 250);
-        int btn = MessageBoxW(IntPtr.Zero, message, "原生 DLL 桥接调用成功", 0x40);
+
+        // 获取所属主窗体句柄，使系统弹窗成为严格的应用级模态窗口（锁定背后的主窗口）
+        IntPtr ownerHwnd = IntPtr.Zero;
+        if (_webView.FindForm() is Form mainForm)
+        {
+            ownerHwnd = mainForm.Handle;
+        }
+
+         // 0x40 (信息图标) | 0x0000 (MB_APPLMODAL 应用模态) | 0x10000 (MB_SETFOREGROUND 置顶焦点)
+        int btn = MessageBoxW(ownerHwnd, message, "原生 DLL 桥接调用成功", 0x40 | 0x10000);
+        // int btn = MessageBoxW(IntPtr.Zero, message, "原生 DLL 桥接调用成功", 0x40);
         return $"原生 user32.dll & kernel32.dll 调用完成，弹窗返回值: {btn}";
     }
 
