@@ -1,7 +1,7 @@
 {
-  "minRequiredVersion": "1.0.0",
-  "portableUrl": "https://github.com/kucoll/saas-desktop-shell/releases/download/v1.0.0/SaaSDesktopShell_v1.0.0_win-x64_Portable.zip",
-  "downloadUrl": "https://github.com/kucoll/saas-desktop-shell/releases/download/v1.0.0/SaaSDesktopShell_Setup_v1.0.0_win-x64.exe",
-  "latestVersion": "1.0.0",
-  "releaseNotes": "1. 客户端外壳更新至 v1.0.0\n2. 优化硬件通信与系统托盘稳定性"
+  "minRequiredVersion": "1.0.1",
+  "latestVersion": "1.0.1",
+  "portableUrl": "https://github.com/kucoll/saas-desktop-shell/releases/download/v1.0.1/SaaSDesktopShell_v1.0.1_win-x64_Portable.zip",
+  "downloadUrl": "https://github.com/kucoll/saas-desktop-shell/releases/download/v1.0.1/SaaSDesktopShell_Setup_v1.0.1_win-x64.exe",
+  "releaseNotes": "1. 客户端外壳更新至 v1.0.1\n2. 优化硬件通信与系统托盘稳定性"
 }
