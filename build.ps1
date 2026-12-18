@@ -1,12 +1,14 @@
 ﻿$ErrorActionPreference = "Stop"
 
-# 1. 提取唯一权威版本号
+# 1. 从 .csproj 中提取唯一权威版本号
 [xml]$csproj = Get-Content ".\SaaSDesktopShell.csproj"
 $version = $csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 if (-not $version) { throw "未在 SaaSDesktopShell.csproj 中找到 <Version> 配置！" }
 
 # 配置你的公网发布基础地址（用于自动生成 version.json 中的下载直链）
-$releaseBaseUrl = "https://github.com"
+# 你的 GitHub Releases 精准下载基础路径
+$repoSlug = "kucoll/saas-desktop-shell"
+$releaseBaseUrl = "https://github.com/$repoSlug/releases/download/v$version"
 
 # 2. 初始化隔离的临时构建目录与标准产物输出目录
 $tempRoot = ".\build_temp"
@@ -41,8 +43,13 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 Get-ChildItem -Path $standaloneDir -Include *.pdb, *.xml -Recurse | Remove-Item -Force
 
 Write-Host "[3/4] 正在封装 Inno Setup 标准安装程序..." -ForegroundColor Yellow
-$isccPath = "D:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-if (-not (Test-Path $isccPath)) { throw "未找到 ISCC.exe: $isccPath" }
+$isccCandidates = @(
+    "D:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+    "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+)
+$isccPath = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $isccPath) { throw "未找到 ISCC.exe，请确认已安装 Inno Setup 6！" }
 
 $setupName = "SaaSDesktopShell_Setup_v${version}_win-x64.exe"
 & $isccPath "/DMyAppVersion=$version" "/DSourceDir=$standaloneDir" "/DOutDir=$artifactDir" ".\setup.iss"
@@ -65,7 +72,7 @@ $versionManifest = @{
 } | ConvertTo-Json -Depth 3
 $versionManifest | Out-File -FilePath "$artifactDir\version.json" -Encoding utf8
 
-# 6. 清理临时目录
+# 6. 清理临时构建目录
 Remove-Item $tempRoot -Recurse -Force
 
 Write-Host "==========================================================" -ForegroundColor Green
